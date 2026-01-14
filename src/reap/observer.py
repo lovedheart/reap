@@ -573,7 +573,10 @@ class MoETransformerObserver(BaseTransformerObserver):
 class Qwen3MoEObserverHookConfig(MoETransformerObserverConfig):
     module_class_name_to_hook_regex: Optional[str] = "Qwen3MoeSparseMoeBlock"
 
-
+@dataclass
+class Qwen3NextMoEObserverHookConfig(MoETransformerObserverConfig):
+    module_class_name_to_hook_regex: Optional[str] = "Qwen3NextSparseMoeBlock"  # 模型实际 MoE 模块类名
+    
 @dataclass
 class Llama4MoEObserverHookConfig(MoETransformerObserverConfig):
     module_class_name_to_hook_regex: Optional[str] = "Llama4TextMoe"
@@ -616,6 +619,7 @@ class Glm44MoEObserverHookConfig(MoETransformerObserverConfig):
 
 OBSERVER_CONFIG_REGISTRY = {
     "Qwen3MoeForCausalLM": Qwen3MoEObserverHookConfig,
+    "Qwen3NextForCausalLM": Qwen3NextMoEObserverHookConfig,   
     "NonUniformQwen3MoeForCausalLM": Qwen3MoEObserverHookConfig,
     "Llama4ForCausalLM": Llama4MoEObserverHookConfig,
     "MixtralForCausalLM": MixtralMoEObserverHookConfig,

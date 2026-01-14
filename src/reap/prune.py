@@ -251,15 +251,16 @@ def main():
 
     # get local patched model if req'd
     model_name = patched_model_map(model_args.model_name)
-    tokenizer = AutoTokenizer.from_pretrained(model_name, trust_remote_code=True)
+    tokenizer = AutoTokenizer.from_pretrained(model_name, trust_remote_code=True , fix_mistral_regex=True)
     # load model
     model = AutoModelForCausalLM.from_pretrained(
         model_name,
-        device_map="auto",
+        device_map=None,   # None when exporting
         torch_dtype="auto",
         trust_remote_code=True,
         local_files_only=True,
     )
+    model.to("cpu")                      # 🔴 明确放 CPU, when exporting
     # record activations or load previously recorded activations
     logger.info(
         f"Running observer to collect activation data for model {model_args.model_name} on dataset {ds_args.dataset_name}."

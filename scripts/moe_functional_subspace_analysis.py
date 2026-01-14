@@ -1646,7 +1646,7 @@ if __name__ == "__main__":
     parser.add_argument("--base_dir", type=str, default="artifacts/moe_functional_subspace_analysis_outputs")
     parser.add_argument("--compression_factor", type=float, default=0.5,
                         help="Target compression ratio (0.5 = reduce to 50% of original expert count).")
-    parser.add_argument("--dataset_name", type=str, default="allenai/c4",
+    parser.add_argument("--dataset_name", type=str, default="lovedheart/test_dataset",
                         help="Calibration dataset from Hugging Face Hub.")
     parser.add_argument("--num_calibration_sequences", type=int, default=32,
                         help="Number of sequences to generate for calibration.")

@@ -73,7 +73,7 @@ class ModelArgs:
 @dataclass
 class DatasetArgs:
     dataset_name: str = field(
-        default="theblackcat102/evol-codealpaca-v1",
+        default="lovedheart/test_dataset",
         metadata={
             "help": "Name of the dataset to use.",
             "choices": [
@@ -83,7 +83,9 @@ class DatasetArgs:
                 "theblackcat102/evol-codealpaca-v1",
                 "euclaise/WritingPrompts_curated",
                 "allenai/tulu-3-sft-personas-math",
-                "combined"
+                "combined",
+                "lovedheart/test_dataset",
+                "lovedheart/test_dataset_instruct"
             ],
         },
     )
@@ -100,7 +102,7 @@ class DatasetArgs:
 
 @dataclass
 class ObserverArgs:
-    samples_per_category: int = 1024
+    samples_per_category: int = 142
     split_by_category: bool = False
     select_only_categories: list[str] | str | None = field(
         default=None,
@@ -139,7 +141,7 @@ class ObserverArgs:
         },
     )
     renormalize_router_weights: bool = field(
-        default=False,
+        default=True,
         metadata={
             "help": (
                 "Whether to renormalize topk router weights to sum to 1 if the model.config.norm_topk_prob is True."
@@ -512,7 +514,7 @@ class PruneArgs:
         },
     )
     perserve_super_experts: bool = field(
-        default=False,
+        default=True,
         metadata={
             "help": (
                 r"Whether to perserve super experts when pruning. Excludes last 25% of layers"

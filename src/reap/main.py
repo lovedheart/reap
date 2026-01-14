@@ -36,6 +36,26 @@ from reap.args import (
 )
 from reap.merge import MergeMethod, MoEExpertMerger
 from reap.data import DATASET_REGISTRY
+
+
+from datasets import Dataset
+
+# 一个简单 processor 用于 combined
+class GenericProcessor:
+    def __init__(self, dataset, tokenizer=None, **kwargs):
+        self.dataset = dataset
+        self.tokenizer = tokenizer
+
+    def get_processed_dataset(self, samples_per_category=None):
+        # 返回一个字典，key 为 "all"，value 为 dataset 列表
+        return {"all": self.dataset}
+
+# 注册 combined 数据集
+DATASET_REGISTRY["combined"] = GenericProcessor
+
+
+
+
 from reap.observer import OBSERVER_CONFIG_REGISTRY, MoETransformerObserver
 from reap.cluster import (
     get_penalty_vector,
@@ -102,27 +122,65 @@ def create_results_directory(model_name: str, dataset_name: str) -> pathlib.Path
 def record_activations(
     model, tokenizer, reap_args, model_args, ds_args, obs_args, results_dir
 ):
+    import pathlib
+    import pandas as pd
+    from datasets import Dataset, load_dataset
+
+    # ---------- 本地 combined 数据集 ----------
     if ds_args.dataset_name == "combined":
-        # just return the combined data
-        cat_dir = results_dir / "all"
-        f_name = cat_dir / obs_args.output_file_name
-        if f_name.exists():
-            return torch.load(f_name, weights_only=False)
+        file_path = pathlib.Path('/home/lovedheart/reap/dataset.json')  # 可以是 json / ndjson / parquet
+        if not file_path.exists():
+            raise FileNotFoundError(f"{file_path} not found")
+
+        if file_path.suffix == ".parquet":
+            df = pd.read_parquet(file_path)
+        elif file_path.suffix in [".ndjson", ".jsonl"]:
+            df = pd.read_json(file_path, lines=True)
+        elif file_path.suffix == ".json":
+            try:
+                df = pd.read_json(file_path)  # 尝试普通 JSON
+            except ValueError:
+                df = pd.read_json(file_path, lines=True)  # fallback NDJSON/JSONL
         else:
-            raise RuntimeError(
-                f"Combined dataset requested but no pre-recorded data found at {f_name}"
-            )
-    try:
-        if ds_args.dataset_name == "allenai/c4":
-            file_url = "https://huggingface.co/datasets/allenai/c4/resolve/main/en/c4-train.00000-of-01024.json.gz"
-            c4_single_file_dataset = load_dataset(
-                "json", data_files={"train": file_url}, split="train", streaming=False
-            )
-            raw_ds = c4_single_file_dataset
+            raise ValueError("Unsupported file format. Use .json, .ndjson, or .parquet")
+
+        if "text" not in df.columns:
+            raise ValueError("Dataset must contain a 'text' column")
+
+        raw_ds = Dataset.from_list(df.to_dict(orient="records"))
+
+    # ---------- 文件路径直接指定 ----------
+    elif ds_args.dataset_name.endswith((".parquet", ".ndjson", ".json", ".jsonl")):
+        file_path = pathlib.Path(ds_args.dataset_name)
+        if not file_path.exists():
+            raise FileNotFoundError(f"{file_path} not found")
+
+        if file_path.suffix == ".parquet":
+            df = pd.read_parquet(file_path)
+        elif file_path.suffix in [".ndjson", ".jsonl"]:
+            df = pd.read_json(file_path, lines=True)
+        elif file_path.suffix == ".json":
+            df = pd.read_json(file_path)
         else:
-            raw_ds = load_dataset(ds_args.dataset_name, split=ds_args.split)
-    except Exception as e:
-        raise RuntimeError(f"Failed to load dataset '{ds_args.dataset_name}': {e}")
+            raise ValueError("Unsupported file format. Use .json, .ndjson, or .parquet")
+
+        if "text" not in df.columns:
+            raise ValueError("Dataset must contain a 'text' column")
+
+        raw_ds = Dataset.from_list(df.to_dict(orient="records"))
+
+    # ---------- 默认 Hugging Face 数据集 ----------
+    else:
+        try:
+            if ds_args.dataset_name == "allenai/c4":
+                file_url = "https://huggingface.co/datasets/allenai/c4/resolve/main/en/c4-train.00000-of-01024.json.gz"
+                raw_ds = load_dataset(
+                    "json", data_files={"train": file_url}, split="train", streaming=False
+                )
+            else:
+                raw_ds = load_dataset(ds_args.dataset_name, split=ds_args.split)
+        except Exception as e:
+            raise RuntimeError(f"Failed to load dataset '{ds_args.dataset_name}': {e}")
 
     # load dataset processor
     proc_cls = DATASET_REGISTRY.get(ds_args.dataset_name)
@@ -131,6 +189,7 @@ def record_activations(
             f"No DatasetProcessor registered for '{ds_args.dataset_name}'. "
             f"Supported: {list(DATASET_REGISTRY.keys())}"
         )
+
 
     # init processor & process dataset
     processor = proc_cls(
@@ -141,6 +200,7 @@ def record_activations(
         split_by_category=obs_args.split_by_category,
         return_vllm_tokens_prompt=obs_args.return_vllm_tokens_prompt,
         truncate=obs_args.truncate,
+        pack_samples=False,   # ✅ 关键一行
     )
     category_data_batches = processor.get_processed_dataset(
         samples_per_category=obs_args.samples_per_category,

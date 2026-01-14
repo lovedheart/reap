@@ -432,4 +432,6 @@ DATASET_REGISTRY: dict[str, BaseDatasetProcessor] = {
     "theblackcat102/evol-codealpaca-v1": CodeAlpacaChatDataset,
     "euclaise/WritingPrompts_curated": WritingPromptsChatDataset,
     "allenai/tulu-3-sft-personas-math": PersonasMathChatDataset,
+    "lovedheart/test_dataset": PersonasMathChatDataset,
+    "lovedheart/test_dataset_instruct": PersonasMathChatDataset,    
 }
